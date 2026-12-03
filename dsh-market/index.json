@@ -31,7 +31,7 @@
           "source": {
             "type": "git",
             "url": "https://github.com/ljh718/agent-run-casebook",
-            "commit": "ddcf945d06897d77da3901bdafa377817c6c5645",
+            "commit": "027313e7cdba94338a2c3546559644738b500ff5",
             "path": "dsh-bundle"
           }
         }
