@@ -718,7 +718,7 @@ def run_canaries(manifest_path=None):
         return EXIT_OK
     entries = json.loads(manifest.read_text(encoding="utf-8")).get("canaries", [])
     if not entries:
-        shown = manifest.relative_to(SKILL_ROOT) if SKILL_ROOT in manifest.parents else manifest
+        shown = Path(manifest.relative_to(SKILL_ROOT) if SKILL_ROOT in manifest.parents else manifest).as_posix()
         print("--canaries：无金丝雀样本（用 scripts/make_canary.py 从真实会话生成，"
               "登记到 {}）".format(shown))
         return EXIT_OK

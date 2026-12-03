@@ -6,11 +6,11 @@
 
 ### 新增
 
-- **zstd 输入**：直接读取 DSH 内部持久化形态 `session.v4.jsonl.zstd`（多帧 zstd
+- **zstd 输入**：直接读取 DSH 内部持久化形态 session.v4.jsonl.zstd（多帧 zstd
   拼接）；/export ZIP 内的 `.jsonl.zstd` / `.jsonl.zst` 成员同样解压，不再静默
   跳过。新增 `scripts/zstd_in.py`：只读帧头 / 块头切分帧边界（RFC 8878），逐帧
   交给后端解压，全内存不落临时明文。解压后端是可选依赖（Python 3.14+ 标准库
-  `compression.zstd`、`zstandard`、`pyzstd` 任一）；缺失时 exit 3 并给出安装、
+  compression.zstd、`zstandard`、`pyzstd` 任一）；缺失时 exit 3 并给出安装、
   升级、`zstd -d` 三条出路，绝不崩溃或静默跳过。后端名只用于终端提示；产物
   只多一个 `source.inputs[].compression = "zstd"` 标记，页面「输入来源」显示
   「zstd 解压」。同一输入无论经 zstd 还是明文，run.json 除 inputs 的 name /
@@ -21,14 +21,14 @@
   SECURITY.md（GitHub 私密漏洞报告、响应目标、范围内外）、issue / PR 模板。
 - **Claude Code 适配器**（`claude-code-jsonl`，契约 `cc-jsonl-1`）：读取会话
   `.jsonl`（用户明确提供的文件）。user / assistant 记录的文本与 tool_use /
-  tool_result 块映射为统一事件并配对；同一 `message.id` 的流式多条记录合并为一个
+  tool_result 块映射为统一事件并配对；同一 message.id 的流式多条记录合并为一个
   助手事件；summary 记录作标题。结构排除并计数：system、isSidechain（子代理）、
   isMeta（注入内容）、隐藏推理、不在 parentUuid 主链上的回退分支。链断裂或根节点
   不是文件首条会话记录（上下文压缩）时不排除任何记录，出 CHAIN_INCOMPLETE。
   `cwd` / `gitBranch` / `toolUseResult` 等环境与结构字段不进入产物；usage / costUSD
   口径未核实，不计入指标。
 - **Antigravity 适配器**（`antigravity-jsonl`，契约 `agy-transcript-1`）：读取
-  `transcript_full.jsonl`。USER_INPUT 的 `<USER_REQUEST>` 内文作任务目标；
+  transcript_full.jsonl。USER_INPUT 的 `<USER_REQUEST>` 内文作任务目标；
   PLANNER_RESPONSE 的文本与 tool_calls 映射为助手事件与工具调用；结果记录按顺序与
   本轮调用配对（DONE → ok，ERROR → fail），没有待配对调用、或下一轮回复前仍无结果
   的调用分别出 UNPAIRED_TOOL_RESULT / TOOL_RESULT_MISSING 警告，不跨轮错配。
@@ -38,7 +38,7 @@
   主张等级；页面证据面板与 Markdown 摘要明示该口径（`VERIFICATION_SCOPE_NOTES`）。
   两种格式均按记录形态自动识别，ZIP 内成员同样适用；DSH 与简单 JSONL 的解析路径不变。
 - 新增参考文档 `references/claude-code-jsonl.md`、`references/antigravity-transcript.md`。
-- **保形金丝雀工具**：`scripts/make_canary.py` 把用户明确提供的一份真实会话日志
+- **保形金丝雀工具**：scripts/make_canary.py 把用户明确提供的一份真实会话日志
   （JSONL、`.jsonl.zstd` 或 DSH /export ZIP）变成只剩结构的样本，用于附在 issue 里
   复现解析缺陷，或作为真实语料回归样本入库。保留键名、嵌套、受控枚举值、标识符间
   的相等关系（callId ↔ toolCallId、parentUuid 链）、小整数与时间戳格式；替换其余
@@ -54,7 +54,7 @@
 - 回归集新增 good-dsh-v4-zstd（真实编码器产物：skippable 帧 + 3 帧）与
   bad-corrupt-zstd（截断帧 → exit 3）。
 - 回归集新增 good-claude-code、good-antigravity（人工构造的合成会话，无真实数据）。
-- 契约版本横幅文案不再写死「锁定集 v2」；来源类型 `source.kind` 新增
+- 契约版本横幅文案不再写死「锁定集 v2」；来源类型 source.kind 新增
   `claude-code-jsonl`、`antigravity-jsonl`，锁定集新增 `cc-jsonl-1`、`agy-transcript-1`；
   `source.exclusions[].code` 新增 SIDECHAIN_RECORD / META_RECORD / OFF_CHAIN_RECORD。
 - 新增 `--canaries` 回归入口：按 `tests/real-corpus/manifest.json` 把入库的真实语料
