@@ -16,7 +16,7 @@ examples_en:
   - "Read this session.v2.jsonl and build an evidence-graded run report."
   - "Turn this Antigravity transcript into a casebook."
   - "Summarize this failing-test-to-passing-regression run for review."
-version: 1.2.2
+version: 1.3.0
 author: arc-dev
 agent_created: true
 ---

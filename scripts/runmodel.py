@@ -14,7 +14,7 @@ import hashlib
 
 SCHEMA_VERSION = "1.0.0"
 GENERATOR_NAME = "agent-run-casebook"
-GENERATOR_VERSION = "1.2.2"
+GENERATOR_VERSION = "1.3.0"
 
 # ── 五级证据词表 ────────────────────────────────────────────────────
 EVIDENCE_LEVELS = (

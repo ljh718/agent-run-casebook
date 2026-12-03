@@ -111,7 +111,7 @@ agent-run-casebook/
 ├── scripts/           # casebook.py (CLI) + normalize / redact / build / validate modules
 ├── references/         # input contracts, evidence model, API reference
 ├── assets/             # HTML template and CSS (inline, no JS)
-├── tests/              # 219 unit tests + good/bad fixtures
+├── tests/              # 316 unit tests + good/bad fixtures + canary manifest
 ├── examples/           # three synthetic runs for the demo
 ├── dsh-market/         # DSH market index
 ├── dsh-bundle/         # offline installable bundle (copy of the skill)

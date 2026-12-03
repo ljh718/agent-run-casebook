@@ -123,7 +123,7 @@ session JSONL（含 v2/v4 官方信封事件格式）和结构化 Markdown；输
 - 真实三例验证：信封 tool/call 数与 run.json tool_calls 数精确相等（8 / 22 / 34），零幽灵共享、零 UNMERGED / DUPLICATE 警告；脱敏硬门在原 R-INLINE-CRED 假命中样本上 strict 默认档 exit 0。
 - 已知限制（不阻断）：
   1. 真实 DSH /export ZIP 未直接实测（本机仅有内部持久化会话形态；对解压后 JSONL 的实测通过，/export ZIP 解包为既有已验证代码路径）；
-  2. zstd 输入不支持：`session.v4.jsonl.zstd`（多帧 zstd）非 /export 产物，不读取（文档已声明）；
+  2. zstd 输入：v1.2.0 不读取；**v1.3.0 起直接读取** `session.v4.jsonl.zstd`（多帧 zstd）与 ZIP 内 zstd 成员，解压后端为可选依赖，缺失时 exit 3 并提示安装方式；
   3. 同名多次调用在「块序与 tool/call 序颠倒」的未观测形态下可能顺序错配（已声明，确定性，有警告兜底）；
   4. 无头行信封文件契约版本静默回退 v2（已声明于 `references/dsh-export.md`）；
   5. R-BANKCARD / R-IPV4 / R-CN-MOBILE 的既有灰区误伤取向不变；
@@ -137,6 +137,8 @@ session JSONL（含 v2/v4 官方信封事件格式）和结构化 Markdown；输
 ```bash
 python scripts/casebook.py --selftest
 python scripts/casebook.py --fixtures
+python -m unittest discover -s tests
+python scripts/casebook.py --canaries   # tests/real-corpus/ 里有金丝雀样本时才有实际用例
 ```
 
-两项都应返回 0。开放平台包不应包含测试夹具、生成产物、个人路径或秘密。
+四项都应返回 0。开放平台包不应包含测试夹具、生成产物、个人路径或秘密。

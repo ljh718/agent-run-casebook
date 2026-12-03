@@ -111,7 +111,7 @@ agent-run-casebook/
 ├── scripts/            # casebook.py（CLI）+ normalize / redact / build / validate 模块
 ├── references/         # 输入契约、证据模型、API 参考
 ├── assets/             # HTML 模板与 CSS（内联，无 JS）
-├── tests/              # 219 项单测 + 正反样本
+├── tests/              # 316 项单测 + 正反样本 + 金丝雀清单
 ├── examples/           # 三个合成示例，用于演示
 ├── dsh-market/         # DSH 市场索引
 ├── dsh-bundle/         # 可离线安装的 bundle（技能副本）
