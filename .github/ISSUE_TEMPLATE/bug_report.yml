@@ -1,0 +1,67 @@
+name: Bug report
+description: Something does not work as documented, or an input fails to build.
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Never paste an unredacted session log here.** Session files usually contain keys, paths, names and prompts you did not mean to share.
+        If the bug is about parsing, run the file through `python scripts/make_canary.py your-session.jsonl --out canary.jsonl` and attach the canary instead.
+
+        Issue 可以用中文写。
+  - type: input
+    id: command
+    attributes:
+      label: Command you ran
+      description: The exact `python scripts/casebook.py …` invocation, with real paths replaced.
+      placeholder: python scripts/casebook.py all session.jsonl --out out
+    validations:
+      required: true
+  - type: dropdown
+    id: exit
+    attributes:
+      label: Exit code
+      description: 3 unrecognized input · 4 validation failed · 5 redaction hard gate · 6 build error
+      options:
+        - "3 (unrecognized input)"
+        - "4 (validation failed)"
+        - "5 (redaction hard gate)"
+        - "6 (build error)"
+        - "0 (built, but the output is wrong)"
+        - other / crash / traceback
+    validations:
+      required: true
+  - type: dropdown
+    id: format
+    attributes:
+      label: Input format
+      options:
+        - DSH /export ZIP
+        - DSH session JSONL (v2 / v4)
+        - DSH .jsonl.zstd
+        - Claude Code session JSONL
+        - Structured Markdown
+        - Simple JSONL
+        - other
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you expected, what you got. Paste the tool's console output here (it never contains raw secrets — the console only prints counts and paths).
+    validations:
+      required: true
+  - type: textarea
+    id: sample
+    attributes:
+      label: Redacted sample (optional, for parser bugs)
+      description: Output of make_canary.py, or a hand-made minimal file in the same shape. Attach the file rather than pasting if it is long.
+  - type: input
+    id: env
+    attributes:
+      label: Environment
+      placeholder: agent-run-casebook v1.3.0, Python 3.11.4, Ubuntu 24.04, agent that produced the log (DSH 0.x / Claude Code 1.x)
+    validations:
+      required: true

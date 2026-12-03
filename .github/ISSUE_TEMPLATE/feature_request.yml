@@ -1,0 +1,41 @@
+name: Feature request
+description: A new input format, a new redaction rule, a CLI option, or a docs improvement.
+title: "[Feature] "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks. A note on scope: frame-by-frame replay, cross-agent benchmarking, daily digests, auto-publishing, reading live sessions and scoring agent behaviour are out of scope by decision — see CONTRIBUTING.md.
+        Feature requests can be written in Chinese（可以用中文）.
+  - type: dropdown
+    id: kind
+    attributes:
+      label: Kind of request
+      options:
+        - New session format (another agent's logs)
+        - Redaction / privacy
+        - Evidence model
+        - CLI / exit codes
+        - HTML output
+        - Docs / install
+        - other
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: The problem you are trying to solve
+      description: What are you trying to do, and why does the current tool not let you?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What you would like to happen
+      description: Keep in mind the ground rules — standard library only, deterministic products, no JavaScript, evidence decided by code, no scanning of personal directories.
+  - type: textarea
+    id: sample
+    attributes:
+      label: "For new input formats: a redacted sample"
+      description: Where does the agent keep its sessions, what do the records look like? Run one through `python scripts/make_canary.py <session> --out canary.jsonl` and attach it — structure is what we need, not content.

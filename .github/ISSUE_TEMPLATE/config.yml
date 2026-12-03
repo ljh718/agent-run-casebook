@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Security vulnerability
+    url: https://github.com/ljh718/agent-run-casebook/security/advisories/new
+    about: Redaction bypass, injection into casebook.html, or anything that breaks "safe to share". Please report privately — see SECURITY.md.
+  - name: Question about the evidence model or input contracts
+    url: https://github.com/ljh718/agent-run-casebook/tree/main/references
+    about: The evidence rules, DSH and Claude Code format mappings and CLI reference live in references/ before they live anywhere else.
