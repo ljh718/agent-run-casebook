@@ -1,5 +1,9 @@
 # agent-run-casebook 变更说明
 
+## v1.2.2（2026-12）
+
+- 署名匿名化：author 更新为 arc-dev；功能与 v1.2.1 完全一致。
+
 ## v1.2.1（2026-11）
 
 - WorkBuddy 展示名更新为「Agent 运行报告生成器」，便于用户直观理解技能用途；GitHub 与 DSH 侧保持英文名 agent-run-casebook 不变。
