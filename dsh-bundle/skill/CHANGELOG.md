@@ -19,6 +19,25 @@
   合成示例数据）；中文说明拆到 README.zh-CN.md，README 以英文为主并保留中文简介。
 - **治理文件**：CONTRIBUTING.md（底线约束、新增输入格式的六步契约、PR 检查单）、
   SECURITY.md（GitHub 私密漏洞报告、响应目标、范围内外）、issue / PR 模板。
+- **Claude Code 适配器**（`claude-code-jsonl`，契约 `cc-jsonl-1`）：读取会话
+  `.jsonl`（用户明确提供的文件）。user / assistant 记录的文本与 tool_use /
+  tool_result 块映射为统一事件并配对；同一 `message.id` 的流式多条记录合并为一个
+  助手事件；summary 记录作标题。结构排除并计数：system、isSidechain（子代理）、
+  isMeta（注入内容）、隐藏推理、不在 parentUuid 主链上的回退分支。链断裂或根节点
+  不是文件首条会话记录（上下文压缩）时不排除任何记录，出 CHAIN_INCOMPLETE。
+  `cwd` / `gitBranch` / `toolUseResult` 等环境与结构字段不进入产物；usage / costUSD
+  口径未核实，不计入指标。
+- **Antigravity 适配器**（`antigravity-jsonl`，契约 `agy-transcript-1`）：读取
+  `transcript_full.jsonl`。USER_INPUT 的 `<USER_REQUEST>` 内文作任务目标；
+  PLANNER_RESPONSE 的文本与 tool_calls 映射为助手事件与工具调用；结果记录按顺序与
+  本轮调用配对（DONE → ok，ERROR → fail），没有待配对调用、或下一轮回复前仍无结果
+  的调用分别出 UNPAIRED_TOOL_RESULT / TOOL_RESULT_MISSING 警告，不跨轮错配。
+  SYSTEM 记录与 thinking 整体排除；截断版出 INPUT_TRUNCATED 提示。
+- **第三方会话格式的验证记录口径**：Claude Code 与 Antigravity 只有命令执行类工具
+  （Bash / run_command）的结果状态计入验证记录，其他工具结果只更新调用状态、不改变
+  主张等级；页面证据面板与 Markdown 摘要明示该口径（`VERIFICATION_SCOPE_NOTES`）。
+  两种格式均按记录形态自动识别，ZIP 内成员同样适用；DSH 与简单 JSONL 的解析路径不变。
+- 新增参考文档 `references/claude-code-jsonl.md`、`references/antigravity-transcript.md`。
 
 ### 变更
 
@@ -27,6 +46,10 @@
 - `--selftest` 新增 zstd 帧切分向量（手工构造 Raw / RLE / skippable 帧，不依赖后端）。
 - 回归集新增 good-dsh-v4-zstd（真实编码器产物：skippable 帧 + 3 帧）与
   bad-corrupt-zstd（截断帧 → exit 3）。
+- 回归集新增 good-claude-code、good-antigravity（人工构造的合成会话，无真实数据）。
+- 契约版本横幅文案不再写死「锁定集 v2」；来源类型 `source.kind` 新增
+  `claude-code-jsonl`、`antigravity-jsonl`，锁定集新增 `cc-jsonl-1`、`agy-transcript-1`；
+  `source.exclusions[].code` 新增 SIDECHAIN_RECORD / META_RECORD / OFF_CHAIN_RECORD。
 
 ## v1.2.2（2026-12）
 

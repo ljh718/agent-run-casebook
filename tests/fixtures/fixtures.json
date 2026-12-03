@@ -7,6 +7,8 @@
     {"name": "good-dsh-v4", "input": "tests/fixtures/good/dsh-v4/input.jsonl", "expect_exit": 0},
     {"name": "good-dsh-v4-realform", "input": "tests/fixtures/good/dsh-v4-realform/input.jsonl", "expect_exit": 0},
     {"name": "good-dsh-v4-zstd", "input": "tests/fixtures/good/dsh-v4-zstd/input.jsonl.zstd", "expect_exit": 0, "requires": "zstd"},
+    {"name": "good-claude-code", "input": "tests/fixtures/good/claude-code/session.jsonl", "expect_exit": 0},
+    {"name": "good-antigravity", "input": "tests/fixtures/good/antigravity/transcript_full.jsonl", "expect_exit": 0},
     {"name": "bad-malformed-jsonl", "input": "tests/fixtures/bad/malformed.jsonl", "expect_exit": 3},
     {"name": "bad-corrupt-zstd", "input": "tests/fixtures/bad/corrupt.zstd", "expect_exit": 3},
     {"name": "bad-unknown-format", "input": "tests/fixtures/bad/unknown-format.txt", "expect_exit": 3},

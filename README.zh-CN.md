@@ -2,7 +2,7 @@
 
 **把一次 Agent 运行记录变成证据分级、可分享的报告——单个离线 HTML 文件，零 JavaScript。**
 
-> **English**: Turn one agent session log into an evidence-graded, shareable report. Five evidence levels decided by deterministic rules, full-tree redaction with a fail-closed gate, traceable source anchors. Supports DSH exports, Claude Code sessions and structured Markdown. **[Full English README](README.md)**
+> **English**: Turn one agent session log into an evidence-graded, shareable report. Five evidence levels decided by deterministic rules, full-tree redaction with a fail-closed gate, traceable source anchors. Supports DSH exports, Claude Code sessions, Antigravity transcripts and structured Markdown. **[Full English README](README.md)**
 
 ![生成的案例页截图：任务标题、叙事概览、带证据徽章的交付物、关键路径与五级证据面板](docs/casebook-preview.png)
 
@@ -22,12 +22,15 @@
 |---|---|---|
 | **DSH**（DeepSeek Harness） | `/export` ZIP、`session.v2.jsonl` / `session.v4.jsonl`，或内部持久化的 `session.v4.jsonl.zstd`（多帧 zstd） | 完整 |
 | **Claude Code** | `~/.claude/projects/<project>/<session>.jsonl` 会话文件 | 完整 |
+| **Antigravity**（反重力） | 会话 `.system_generated/logs/` 目录下的 `transcript_full.jsonl` | 完整 |
 | 结构化 Markdown | 任何带用户 / 助手 / 工具标题的会话记录 | 文本 |
 | 简单 JSONL | `{"type":"user"\|"assistant"\|"tool"\|"check", …}` 记录 | 取决于字段 |
 
 *完整* = 使用日志中的工具调用、结果、耗时与用量；*文本* = 仅叙事，不渲染工具统计。未知记录类型只保留来源引用并给出警告，绝不猜测语义。
 
-zstd 输入与 Claude Code 会话为 **v1.3.0** 新增。读取 `.zstd` 文件需要一个可选的 zstd 库（`pip install zstandard`；Python 3.14+ 自带）。没有装库时工具会给出清晰提示并停止，不会静默失败。格式映射表见 `references/dsh-export.md`、`references/claude-code-jsonl.md`。
+zstd 输入、Claude Code 会话与 Antigravity transcript 为 **v1.3.0** 新增。读取 `.zstd` 文件需要一个可选的 zstd 库（`pip install zstandard`；Python 3.14+ 自带）。没有装库时工具会给出清晰提示并停止，不会静默失败。格式映射表见 `references/dsh-export.md`、`references/claude-code-jsonl.md`、`references/antigravity-transcript.md`。
+
+Claude Code 与 Antigravity 会话只有命令执行类工具（`Bash` / `run_command`）的结果计入验证记录；其他工具结果只更新调用状态，不会提升主张的证据等级。页面在证据面板旁明示这条口径。
 
 ## 产物
 
@@ -56,6 +59,7 @@ xdg-open /tmp/arc-demo/01-bugfix/casebook.html     # macOS 用 open，Windows �
 ```text
 把这个 DSH /export 导出整理成案例页。
 读取这份 Claude Code 会话记录，生成一份带证据分级的运行报告。
+把这份反重力（Antigravity）会话 transcript 整理成案例页。
 ```
 
 ### 本地命令行
@@ -121,7 +125,7 @@ agent-run-casebook/
 - 脱敏是 fail-closed 硬门：残留扫描跑两遍（规则在最终字节上复检 + 独立形态探测），任一不过就不写任何文件。
 - `normalize` 子命令生成的中间文件 `run.raw.json` **未脱敏**，不得分享。
 - `redaction-report.txt` 按设计包含原文敏感片段，请只留在本地。
-- 已知限制如实写在文档里，不藏：超大规模真实 DSH 导出未压测；Claude Code 日志格式不是稳定的公开契约（未知字段以警告形式暴露）。详见 `references/`。
+- 已知限制如实写在文档里，不藏：超大规模真实 DSH 导出未压测；Claude Code 日志格式不是稳定的公开契约；Antigravity transcript 格式无官方文档，尚未用真实会话验证。未知字段一律以警告形式暴露。详见 `references/`。
 
 ## 参与贡献与安全报告
 

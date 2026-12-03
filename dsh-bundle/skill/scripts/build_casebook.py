@@ -182,9 +182,9 @@ def _contract_banner(run):
     if not mismatch:
         return ""
     return ('<div class="banner">契约版本提示：输入契约版本未被当前版本锁定'
-            '（锁定集 v2），部分字段可能无法识别、相关内容整体降级；'
+            '，部分字段可能无法识别、相关内容整体降级；'
             '详见「复现与未知事项」的降级清单与警告。'
-            '如可提供真实 DSH /export 导出样本，可据此完成适配。</div>')
+            '如可提供真实导出样本，可据此完成适配。</div>')
 
 
 # ── 区块渲染 ────────────────────────────────────────────────────────
@@ -289,6 +289,9 @@ def _section_evidence(run):
     parts.append('<p class="muted">主张抽取说明：面板同时包含标记词命中句'
                  '（进入五级判定）与普通 assistant 陈述（仅作 Agent 自报，'
                  '不因工具或检查记录升级；claim_origin 区分 marker / statement）。</p>')
+    scope_note = rm.VERIFICATION_SCOPE_NOTES.get(run.get("source", {}).get("contract_version"))
+    if scope_note:
+        parts.append('<p class="muted">验证记录口径：{}</p>'.format(esc(scope_note)))
     claims = run.get("claims", [])
     if not claims:
         parts.append('<p class="muted">（无主张记录）</p>')
@@ -369,9 +372,8 @@ def _section_repro(run):
     if excl:
         parts.append('<h3>结构排除（内容不进入本页与 run.json）</h3><ul>')
         for e in excl:
-            label = {"SYSTEM_RECORD": "system/developer 记录",
-                     "HIDDEN_REASONING": "隐藏推理字段"}.get(e.get("code"), e.get("code", ""))
-            parts.append('<li>{} ×{}</li>'.format(esc(label), esc(e.get("count", 0))))
+            parts.append('<li>{} ×{}</li>'.format(
+                esc(rm.EXCLUSION_LABELS.get(e.get("code"), e.get("code", ""))), esc(e.get("count", 0))))
         parts.append('</ul>')
     autos = run.get("automation", [])
     if autos:
@@ -401,9 +403,7 @@ def _section_footer(run):
     applied_text = "、".join("{}×{}".format(a.get("rule"), a.get("count")) for a in applied) or "无命中"
     excl = src.get("exclusions", [])
     excl_text = "、".join(
-        "{}×{}".format({"SYSTEM_RECORD": "system/developer 记录",
-                        "HIDDEN_REASONING": "隐藏推理字段"}.get(e.get("code"), e.get("code", "")),
-                       e.get("count", 0))
+        "{}×{}".format(rm.EXCLUSION_LABELS.get(e.get("code"), e.get("code", "")), e.get("count", 0))
         for e in excl) or "无"
     return ('<footer>生成器：{} v{}｜来源类型：{}｜契约版本：{}｜结构排除：{}｜脱敏命中：{}<br>'
             '本页为本地生成，未自动发布。无脚本、无外部请求；所有主张可经来源锚点回溯。</footer>'
@@ -478,8 +478,11 @@ def render_markdown(run):
     else:
         lines.append("（无交付物记录）")
     lines += ["", "## 证据面板", "", "主张抽取说明：面板同时包含标记词命中句（进入五级判定）"
-              "与普通 assistant 陈述（仅作 Agent 自报）。",
-              "", "| 主张（原文） | 证据等级 | 验证状态 | 来源 |", "|---|---|---|---|"]
+              "与普通 assistant 陈述（仅作 Agent 自报）。"]
+    scope_note = rm.VERIFICATION_SCOPE_NOTES.get(src.get("contract_version"))
+    if scope_note:
+        lines.append("验证记录口径：{}".format(scope_note))
+    lines += ["", "| 主张（原文） | 证据等级 | 验证状态 | 来源 |", "|---|---|---|---|"]
     if run.get("claims"):
         for c in run["claims"]:
             lines.append("| {} | {} | {} | `{}` |".format(

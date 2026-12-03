@@ -46,7 +46,7 @@ R-SUS-URLKEY 在 strict 模式拦截——keep-urls 不是绕过硬门的通道�
 | 字段 | 说明 |
 |---|---|
 | schema_version / generator | 模型版本与生成器标识 |
-| source | kind、mode（full / text）、inputs（ordinal、name、record_count；zstd 输入多一个 compression: "zstd"）、contract_version、degradations |
+| source | kind（dsh-zip / dsh-jsonl / dsh-markdown / generic-markdown / claude-code-jsonl / antigravity-jsonl）、mode（full / text）、inputs（ordinal、name、record_count；zstd 输入多一个 compression: "zstd"）、contract_version（锁定集：v2 / v4 / cc-jsonl-1 / agy-transcript-1，其余降级为 unknown）、degradations、exclusions（结构排除码与计数：SYSTEM_RECORD / HIDDEN_REASONING / SIDECHAIN_RECORD / META_RECORD / OFF_CHAIN_RECORD） |
 | task | goal、started_at、ended_at（仅源数据存在时出现） |
 | steps / tool_calls | 步骤（含完整原文 text）与工具调用（状态为原文） |
 | deliverables | 交付物：path、kind、evidence（等级与验证状态） |

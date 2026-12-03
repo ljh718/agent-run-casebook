@@ -81,10 +81,12 @@ CONTRACT_KNOWN_KEYS = frozenset({
 })
 
 # 锁定的导出契约版本（v2 = 官方 /export；v4 = 真实内部信封事件持久化，
-# 与 v2 在核心事件上同构）；其他版本整体降级 + warning
-LOCKED_CONTRACT_VERSIONS = frozenset({"v2", "v4"})
+# 与 v2 在核心事件上同构；cc-jsonl-1 = Claude Code 会话 JSONL；
+# agy-transcript-1 = Antigravity transcript_full.jsonl）；其他版本整体降级 + warning
+LOCKED_CONTRACT_VERSIONS = frozenset({"v2", "v4", "cc-jsonl-1", "agy-transcript-1"})
 
-SOURCE_KINDS = ("dsh-zip", "dsh-jsonl", "dsh-markdown", "generic-markdown")
+SOURCE_KINDS = ("dsh-zip", "dsh-jsonl", "dsh-markdown", "generic-markdown",
+                "claude-code-jsonl", "antigravity-jsonl")
 SOURCE_MODES = ("full", "text")
 
 METRIC_KEYS = ("duration_ms", "tokens", "cost")
@@ -193,4 +195,21 @@ EVIDENCE_LABELS = {
     "external-verification": "外部复验",
     "unverified": "未验证",
     "failed": "验证失败",
+}
+
+# 结构排除码（source.exclusions[].code）的页面标签
+EXCLUSION_LABELS = {
+    "SYSTEM_RECORD": "system/developer 记录",
+    "HIDDEN_REASONING": "隐藏推理字段",
+    "SIDECHAIN_RECORD": "子代理记录（isSidechain）",
+    "META_RECORD": "isMeta 注入记录",
+    "OFF_CHAIN_RECORD": "不在主链上的记录（分支 / 回退）",
+}
+
+# 第三方会话格式的验证记录口径（按契约版本在页面明示，避免读者误判等级）
+VERIFICATION_SCOPE_NOTES = {
+    "cc-jsonl-1": "该来源（Claude Code 会话记录）只有命令执行类工具（Bash）的结果状态"
+                  "计入验证记录；文件读写等其他工具结果只更新调用状态，不升级主张等级。",
+    "agy-transcript-1": "该来源（Antigravity 会话记录）只有命令执行类工具（run_command）"
+                        "的结果状态计入验证记录；其他工具结果只更新调用状态，不升级主张等级。",
 }

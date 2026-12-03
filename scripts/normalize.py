@@ -2,8 +2,13 @@
 """normalize.py — 输入识别与归一化（ZIP / JSONL / Markdown → 原始 run 模型）。
 
 职责（设计蓝图 5.2）：
-- detect_input: ZIP 魔数 / zstd 魔数（解压后按内容嗅探）/ JSONL 首行可解析 / Markdown 标题结构嗅探
+- detect_input: ZIP 魔数 / zstd 魔数（解压后按内容嗅探）/ JSONL 首行可解析
+  （扫描前若干行按记录形态细分 Claude Code / Antigravity，其余 dsh-jsonl）/
+  Markdown 标题结构嗅探
 - parse_jsonl / parse_zip（含 .zstd 成员）/ parse_markdown / parse_zstd_file
+- 记录级格式分派（逐条识别，ZIP 成员同样适用）：DSH 官方信封 → dsh_events，
+  Claude Code 会话 → claude_code_events，Antigravity transcript → antigravity_events，
+  其余走简单 JSONL 路径
 - pair_tool_calls: 同一文档作用域内 callId ↔ toolCallId 配对，跨作用域不配对
 - collect_unknown_fields: 契约键集外字段只保留来源引用与警告
 - assemble_run_model: 生成统一 Run JSON（含确定性 source_ref）
@@ -22,10 +27,14 @@ try:
     from . import runmodel as rm
     from . import dsh_events as dsh
     from . import zstd_in as zi
+    from . import claude_code_events as cc
+    from . import antigravity_events as agy
 except ImportError:  # 直接以脚本目录为 sys.path 运行时
     import runmodel as rm
     import dsh_events as dsh
     import zstd_in as zi
+    import claude_code_events as cc
+    import antigravity_events as agy
 
 
 class UnrecognizedInputError(ValueError):
@@ -34,6 +43,11 @@ class UnrecognizedInputError(ValueError):
 
 EVENT_TYPES = ("user", "assistant", "tool_call", "tool_result",
                "check", "automation", "deliverable")
+
+# 逐行 JSONL 解析的来源类型（ZIP 内成员同样按记录逐条识别格式）
+JSONL_KINDS = ("dsh-jsonl", "claude-code-jsonl", "antigravity-jsonl")
+# 文件级格式嗅探扫描的非空行数（首行可能是 summary / 快照等非会话记录）
+_SNIFF_LINES = 10
 
 _FILE_TOKEN_RE = re.compile(
     r"\b[A-Za-z0-9_\-.\\/\u4e00-\u9fff]*[A-Za-z0-9_\-]+\."
@@ -58,15 +72,30 @@ def _parse_ts(value):
 
 # ── 输入嗅探 ────────────────────────────────────────────────────────
 
+def _jsonl_kind(lines):
+    """JSONL 来源类型细分：扫描前若干非空行，按记录形态识别 Claude Code /
+    Antigravity 会话记录；其余（DSH 官方信封与合成格式）沿用 dsh-jsonl。"""
+    for ln in lines[:_SNIFF_LINES]:
+        try:
+            rec = json.loads(ln)
+        except json.JSONDecodeError:
+            continue
+        if cc.is_claude_code_record(rec):
+            return "claude-code-jsonl"
+        if agy.is_antigravity_record(rec):
+            return "antigravity-jsonl"
+    return "dsh-jsonl"
+
+
 def _detect_text(text, p):
-    """对文本内容嗅探：JSONL 首行可解析 / Markdown 标题结构。"""
+    """对文本内容嗅探：JSONL 首行可解析（再细分来源类型）/ Markdown 标题结构。"""
     lines = [ln.strip() for ln in text.splitlines() if ln.strip()]
     if not lines:
         raise UnrecognizedInputError("输入文件为空: {}".format(p))
     try:
         first = json.loads(lines[0])
         if isinstance(first, dict):
-            return "dsh-jsonl"
+            return _jsonl_kind(lines)
     except json.JSONDecodeError:
         pass
     if any(_MD_HEADING_RE.match(ln) for ln in text.splitlines()):
@@ -114,10 +143,14 @@ EXCLUDED_FIELD_KEYS = frozenset({
     "system_prompt", "developer_messages", "hidden_thought",
 })
 
-EXCLUSION_LABELS = {
-    "SYSTEM_RECORD": "system/developer 记录",
-    "HIDDEN_REASONING": "隐藏推理字段",
-}
+# 结构排除计数键 → 排除码（assemble_run_model 单点维护；标签见 rm.EXCLUSION_LABELS）
+_EXCLUSION_SOURCES = (
+    ("excluded_records", "SYSTEM_RECORD"),
+    ("excluded_fields", "HIDDEN_REASONING"),
+    ("sidechain_records", "SIDECHAIN_RECORD"),
+    ("meta_records", "META_RECORD"),
+    ("off_chain_records", "OFF_CHAIN_RECORD"),
+)
 
 
 def _event(etype, ref, **kw):
@@ -154,7 +187,8 @@ def _unknown_from_record(record, base_ref, warnings, state=None):
 
 def _jsonl_record_events(record, line_no, scope_prefix, warnings, state):
     """单条 JSONL 记录 → 事件列表。state 为跨记录共享计数器（结构排除统计、
-    信封契约版本提示）。DSH 官方信封格式（v2/v4）由 dsh_events 处理；
+    信封契约版本提示、Claude Code 主链信息）。DSH 官方信封格式（v2/v4）由
+    dsh_events 处理，Claude Code / Antigravity 会话记录由各自适配器处理；
     合成格式（type=user|assistant|tool|check）走原有分支，完全不变。"""
     # DSH 官方信封：头行（type=session + version）只捕获契约版本提示
     if dsh.is_envelope_head(record):
@@ -163,6 +197,11 @@ def _jsonl_record_events(record, line_no, scope_prefix, warnings, state):
     # DSH 官方信封事件（type 形如 "user/message"，带 data 对象）
     if dsh.is_envelope_event(record):
         return dsh.envelope_record_events(record, line_no, scope_prefix, warnings, state)
+    # 第三方会话格式：按记录形态逐条识别（ZIP 内成员同样适用）
+    if cc.is_claude_code_record(record):
+        return cc.record_events(record, line_no, scope_prefix, warnings, state)
+    if agy.is_antigravity_record(record):
+        return agy.record_events(record, line_no, scope_prefix, warnings, state)
     ref_base = rm.make_ref(scope_prefix, line_no)
     rtype = str(record.get("type", "")).strip().lower()
     role = str(record.get("role", "")).strip().lower()
@@ -505,11 +544,8 @@ def assemble_run_model(kind, events, inputs, warnings, degradations, skipped_mem
     _, unpaired = pair_tool_calls(events)
     warnings.extend(unpaired)
     excl = exclusions or {}
-    exclusions_list = []
-    if excl.get("excluded_records"):
-        exclusions_list.append({"code": "SYSTEM_RECORD", "count": excl["excluded_records"]})
-    if excl.get("excluded_fields"):
-        exclusions_list.append({"code": "HIDDEN_REASONING", "count": excl["excluded_fields"]})
+    exclusions_list = [{"code": code, "count": excl[key]}
+                      for key, code in _EXCLUSION_SOURCES if excl.get(key)]
 
     # 契约版本：来自 schemaVersion / contract_version 字段（已知键，直接读取）
     contract_version = None
@@ -620,6 +656,10 @@ def assemble_run_model(kind, events, inputs, warnings, degradations, skipped_mem
         if ev["etype"] not in ("check", "tool_result"):
             continue
         if ev.get("status") is None or str(ev["status"]).strip() == "":
+            continue
+        # 非命令执行类工具结果（适配器标记 is_verification=False）只更新调用
+        # 状态，不作为验证记录，不升级主张等级
+        if ev.get("is_verification") is False:
             continue
         owner = _nearest_claim_assistant(j)
         if owner is None:
@@ -759,7 +799,7 @@ def parse_zstd_file(p, ordinal):
         raise UnrecognizedInputError(_ZSTD_ZIP_HINT.format(p))
     text = data.decode("utf-8", errors="replace")
     kind = _detect_text(text, p)
-    if kind == "dsh-jsonl":
+    if kind in JSONL_KINDS:
         events, inputs, warnings, degradations, state = _parse_jsonl_text(text, ordinal, p.name, "zstd")
         skipped = 0
     else:
@@ -780,7 +820,7 @@ def parse_input(path, ordinal=1):
         kind = detect_input(p)
         if kind == "dsh-zip":
             events, inputs, warnings, degradations, skipped, state = parse_zip(path, ordinal)
-        elif kind == "dsh-jsonl":
+        elif kind in JSONL_KINDS:
             events, inputs, warnings, degradations, state = parse_jsonl(path, ordinal)
             skipped = 0
         else:
@@ -793,4 +833,7 @@ def parse_input(path, ordinal=1):
         # 形态），须在配对与组装前完成；合成 / Markdown 事件无内部标记，
         # 调用为确定性空操作
         dsh.merge_pending_tool_blocks(events, warnings)
+    # Claude Code 文件级后处理（流式记录合并 / parentUuid 主链重建 / 验证标记）；
+    # 无 Claude Code 事件时为空操作
+    cc.finish_events(events, warnings, state)
     return assemble_run_model(kind, events, inputs, warnings, degradations, skipped, state)

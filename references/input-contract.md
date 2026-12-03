@@ -10,8 +10,13 @@
 | DSH /export ZIP | dsh-zip | full | 成员内的 JSONL 与 Markdown 分别解析，其余成员跳过并计数 |
 | 单份 session.v2.jsonl 或 session.jsonl | dsh-jsonl | full | 逐行 JSON 记录，坏行降级不中断 |
 | session.v4.jsonl.zstd（多帧 zstd） | 解压后按内容嗅探 | 同解压内容 | 全内存解压后按 JSONL / Markdown 解析；解压后端为可选依赖，缺失时 exit 3 提示 |
+| Claude Code 会话 `<会话>.jsonl` | claude-code-jsonl | full | 记录形态识别；流式记录合并、parentUuid 主链重建；只有 Bash 结果计入验证记录，见 claude-code-jsonl.md |
+| Antigravity `transcript_full.jsonl` | antigravity-jsonl | full | 记录形态识别；工具结果按顺序配对；只有 run_command 结果计入验证记录，见 antigravity-transcript.md |
 | DSH「复制会话为 Markdown」文本 | dsh-markdown | text | 具备用户 / 助手 / 工具标题结构 |
 | 通用 Markdown 会话 | generic-markdown | text | 有标题结构但无角色标题；按纯文本处理 |
+
+ZIP 成员内的 JSONL 同样按记录形态逐条识别格式（容器类型仍为 dsh-zip，契约版本取
+成员内首个事件声明的版本）。
 
 文本模式（mode=text）下工具统计、耗时、Token、成本必然缺失，页面信息密度降低，
 这是设计内行为而非缺陷；缺失指标不渲染、不估算。
@@ -29,7 +34,10 @@
 
 1. 文件头两字节为 PK 魔数 → dsh-zip（成员内的 `.jsonl.zstd` / `.jsonl.zst` 先解压再解析）。
 2. 文件头 4 字节为 zstd 帧魔数（或 skippable frame 魔数）→ 全内存解压后回到第 3-4 步嗅探；解压后是 ZIP 的嵌套输入明确报错。
-3. 首个非空行可解析为 JSON 对象 → dsh-jsonl。
+3. 首个非空行可解析为 JSON 对象 → 再扫描前 10 个非空行的记录形态细分：命中
+   Claude Code 会话记录（user / assistant 带 message 对象与 uuid，或 summary 记录）→
+   claude-code-jsonl；命中 Antigravity transcript 记录（带 source 与 type）→
+   antigravity-jsonl；其余（DSH 官方信封与简单 JSONL）→ dsh-jsonl。
 4. 存在 Markdown 标题行 → 含用户 / 助手 / 工具 / user / assistant / tool 角色词 → dsh-markdown，否则 generic-markdown。
 5. 其余一律判定为不可识别，CLI 以退出码 3 结束；空文件、目录、缺失文件同样不可识别。
 
@@ -44,6 +52,9 @@ automation 与 schedule。配对规则：
 - 配对只在同一文档作用域内进行：JSONL 的作用域是整份文件，ZIP 成员的作用域是单个成员，Markdown 的作用域是整份文档。
 - toolResult 的 toolCallId 找到同作用域内一致的 callId 才回写状态与耗时；跨作用域不配对并产出 UNPAIRED_TOOL_CALL 警告。
 - 检查记录（check / tool_result 的状态字段）是证据判定的唯一输入，词表见 evidence-model.md。
+- Claude Code 与 Antigravity 适配器产出同一套内部事件；两类的工具结果默认不是验证记录，
+  只有命令执行类工具（Claude Code 的 Bash、Antigravity 的 run_command）的结果状态计入
+  证据判定，其余工具结果只更新调用状态。
 
 ## source_ref 生成规则
 

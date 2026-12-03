@@ -1,6 +1,6 @@
 ---
 name: agent-run-casebook
-description: 把用户明确提供的一次 Agent 运行导出（DSH /export ZIP、session JSONL 或结构化会话 Markdown）解析、脱敏并渲染成可核验的离线单文件案例页：任务目标、关键路径、交付物、五级证据面板与来源锚点一一对应。当用户要求把 /export 或会话记录整理成案例页、复盘页或可分享页，或按证据分级整理一次运行成果时使用；不做逐帧回放、跨 Agent 对比、日报聚合，也不自动扫描个人目录或发布到任何平台。Turn an explicitly provided Agent run export (DSH /export ZIP, session JSONL, or structured Markdown) into a verifiable offline single-file casebook with five-level evidence grading and traceable source anchors. Use when the user asks to turn an export or session log into a shareable review page; not for full replay, cross-agent diffing, daily digests, auto-publishing, or scanning personal directories.
+description: 把用户明确提供的一次 Agent 运行导出（DSH /export ZIP、session JSONL、Claude Code 会话记录、Antigravity transcript 或结构化会话 Markdown）解析、脱敏并渲染成可核验的离线单文件案例页：任务目标、关键路径、交付物、五级证据面板与来源锚点一一对应。当用户要求把 /export 或会话记录整理成案例页、复盘页或可分享页，或按证据分级整理一次运行成果时使用；不做逐帧回放、跨 Agent 对比、日报聚合，也不自动扫描个人目录或发布到任何平台。Turn an explicitly provided Agent run export (DSH /export ZIP, session JSONL, Claude Code or Antigravity session log, or structured Markdown) into a verifiable offline single-file casebook with five-level evidence grading and traceable source anchors. Use when the user asks to turn an export or session log into a shareable review page; not for full replay, cross-agent diffing, daily digests, auto-publishing, or scanning personal directories.
 description_zh: 把一次 Agent 运行导出变成可核验、可分享的离线案例页：五级证据分级、全树脱敏、来源锚点可回溯，缺失指标不估算。
 description_en: Turn one Agent run export into a verifiable, shareable offline casebook with five-level evidence grading, full-tree redaction, and traceable source anchors.
 display_name: Agent 运行报告生成器
@@ -9,10 +9,12 @@ category: productivity
 examples_zh:
   - "把这个 DSH /export 导出整理成可分享的案例页。"
   - "读取这份 session.v2.jsonl，生成带证据分级的运行报告。"
+  - "读取这份 Claude Code 会话记录，生成带证据分级的运行报告。"
   - "把这次失败测试到回归通过的过程整理成复盘页。"
 examples_en:
   - "Turn this DSH /export archive into a shareable casebook."
   - "Read this session.v2.jsonl and build an evidence-graded run report."
+  - "Turn this Antigravity transcript into a casebook."
   - "Summarize this failing-test-to-passing-regression run for review."
 version: 1.2.2
 author: arc-dev
@@ -29,6 +31,7 @@ agent_created: true
 
 - 用户提供 DSH /export ZIP，要求整理成案例页、复盘页或可分享页。
 - 用户给出 session.v2.jsonl、session.v4.jsonl、session.jsonl 或 session.v4.jsonl.zstd（zstd 压缩，v1.3.0 起直接读取），要求生成运行报告。
+- 用户给出 Claude Code 会话记录（~/.claude/projects 下的会话 .jsonl）或 Antigravity（反重力）的 transcript_full.jsonl，要求生成运行报告或复盘页（v1.3.0 起支持；文件由用户提供，不要替用户去个人目录里找）。
 - 用户粘贴结构化会话 Markdown（用户 / 助手 / 工具标题），要求按证据分级整理成果。
 - 用户要求把一次「失败测试 → 修改 → 回归通过」的任务整理成可核验材料。
 
@@ -83,6 +86,15 @@ agent_created: true
   引用，不猜语义、不生成 user/assistant/claim 事件。v1.3.0 起可直接读取内部持久化形态
   session.v4.jsonl.zstd（多帧 zstd，全内存解压；解压后端为可选依赖，缺失时 exit 3 提示）。
   适配说明与已知限制见 references/dsh-export.md。
+- v1.3.0 起支持 Claude Code 会话记录（契约 cc-jsonl-1）与 Antigravity transcript_full.jsonl
+  （契约 agy-transcript-1），按记录形态自动识别，映射见 references/claude-code-jsonl.md 与
+  references/antigravity-transcript.md。两类来源都做结构排除并计数（子代理 / isMeta /
+  system / 隐藏推理 / 不在主链上的记录，值不保留）；**只有命令执行类工具（Bash /
+  run_command）的结果计入验证记录**，文件读写等其他工具结果不改变主张等级——向用户
+  汇报等级时要说明这条口径。Claude Code 的 parentUuid 链断裂时按全量保留并出
+  CHAIN_INCOMPLETE 警告；Antigravity 的工具结果按顺序配对，出现 TOOL_RESULT_MISSING /
+  UNPAIRED_TOOL_RESULT 警告时提醒用户核对。两种格式均未经大量真实会话验证，
+  遇到未识别字段以 UNKNOWN_FIELD 如实告知，不要替用户猜测含义。
 - 脚本资源以技能目录为基准（内部按脚本自身位置解析），与调用时的工作目录无关。
 - CLI 子命令、退出码与运行模型字段见 references/api_reference.md。
 

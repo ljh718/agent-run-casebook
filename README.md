@@ -2,7 +2,7 @@
 
 **Turn one agent session log into an evidence-graded, shareable report — one offline HTML file, zero JavaScript.**
 
-> **中文简介**：把一次 Agent 运行记录变成可核验、可分享的离线案例页。五级证据分级由脚本判定、全树脱敏、来源锚点可回溯；缺失指标不渲染、不估算。支持 DSH 导出、Claude Code 会话记录和结构化 Markdown。**[完整中文说明](README.zh-CN.md)**
+> **中文简介**：把一次 Agent 运行记录变成可核验、可分享的离线案例页。五级证据分级由脚本判定、全树脱敏、来源锚点可回溯；缺失指标不渲染、不估算。支持 DSH 导出、Claude Code 会话记录、Antigravity transcript 和结构化 Markdown。**[完整中文说明](README.zh-CN.md)**
 
 ![Screenshot of a generated casebook: task header, narrative, deliverables with evidence badges, key path, and the five-level evidence panel](docs/casebook-preview.png)
 
@@ -22,12 +22,15 @@ Replay tools show *what the agent said*. Casebook shows *what it can prove*:
 |---|---|---|
 | **DSH** (DeepSeek Harness) | `/export` ZIP, `session.v2.jsonl` / `session.v4.jsonl`, or the raw `session.v4.jsonl.zstd` (multi-frame zstd) | full |
 | **Claude Code** | Session JSONL from `~/.claude/projects/<project>/<session>.jsonl` | full |
+| **Antigravity** (Google) | `transcript_full.jsonl` from a session's `.system_generated/logs/` directory | full |
 | Structured Markdown | Any transcript with user / assistant / tool headings | text |
 | Simple JSONL | `{"type":"user"\|"assistant"\|"tool"\|"check", …}` records | depends on fields present |
 
 *full* = tool calls, results, timings and usage from the log are used; *text* = narrative only, tool statistics are not rendered. Unknown record types are kept as source references with a warning — never guessed.
 
-zstd inputs and Claude Code sessions are new in **v1.3.0**. Reading `.zstd` files needs an optional zstd library (`pip install zstandard`; Python 3.14+ has one built in). Without it the tool stops with a clear message instead of failing silently. Format mapping tables: `references/dsh-export.md`, `references/claude-code-jsonl.md`.
+zstd inputs, Claude Code sessions and Antigravity transcripts are new in **v1.3.0**. Reading `.zstd` files needs an optional zstd library (`pip install zstandard`; Python 3.14+ has one built in). Without it the tool stops with a clear message instead of failing silently. Format mapping tables: `references/dsh-export.md`, `references/claude-code-jsonl.md`, `references/antigravity-transcript.md`.
+
+For Claude Code and Antigravity sessions only command-execution tool results (`Bash` / `run_command`) count as verification records; other tool results update the call status but never raise a claim's evidence level. The page states this next to the evidence panel.
 
 ## Output
 
@@ -56,6 +59,7 @@ The folder is a [skill](SKILL.md): DSH and WorkBuddy load it from their skills d
 ```text
 把这个 DSH /export 导出整理成案例页。
 Read this Claude Code session and turn it into an evidence-graded report.
+Turn this Antigravity transcript into a casebook.
 ```
 
 ### Command line
@@ -121,7 +125,7 @@ agent-run-casebook/
 - Redaction is a hard gate, fail-closed: the residual scan runs twice (rule re-check on the final bytes, plus an independent shape detector); if either trips, nothing is written.
 - The intermediate `run.raw.json` produced by the `normalize` sub-command is **not** redacted. Do not share it.
 - `redaction-report.txt` contains the original sensitive snippets by design. Keep it local.
-- Known limits are documented, not hidden: large real-world DSH exports are not stress-tested, and the Claude Code log format is not a stable public contract (unknown fields are surfaced as warnings). Details in `references/`.
+- Known limits are documented, not hidden: large real-world DSH exports are not stress-tested; the Claude Code log format is not a stable public contract; the Antigravity transcript format is undocumented and has not yet been validated against real sessions. Unknown fields are surfaced as warnings. Details in `references/`.
 
 ## Contributing and security reports
 

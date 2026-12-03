@@ -59,7 +59,9 @@ DSH 处于预览期，官方契约可能演进；版本不匹配的字段一律�
 
 ## 明确不做
 
-- 不适配 Claude、Codex 等其他 Agent 的私有日志格式，也不做跨 Agent 运行对比。
+- 不适配 Codex、OpenCode 等其他 Agent 的私有日志格式（Claude Code 与 Antigravity
+  分别见 references/claude-code-jsonl.md、references/antigravity-transcript.md），
+  也不做跨 Agent 运行对比。
 - 不读取实时 Session，不自动调用 /export，不扫描个人目录寻找会话。
 - 不打包原始附件字节、完整长日志、system 消息或隐藏推理。
 
