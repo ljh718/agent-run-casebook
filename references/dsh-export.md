@@ -6,11 +6,17 @@ DSH 处于预览期，官方契约可能演进；版本不匹配的字段一律�
 
 ## 输入形态（重要）
 
-- **本技能支持的输入仍是官方 /export ZIP 与明文 JSONL**（含信封格式的
-  session.v2.jsonl / session.v4.jsonl）。
-- DSH 真实内部持久化为 session.v4.jsonl.zstd（多帧 zstd 压缩），**不是**
-  /export 产物；本技能不读取 zstd 文件。需要复盘内部会话时，请先通过官方
-  /export 得到 ZIP / JSONL，或自行解压为明文 JSONL 后再交给本技能。
+- 支持的输入：官方 /export ZIP 与明文 JSONL（含信封格式的 session.v2.jsonl /
+  session.v4.jsonl），以及 **session.v4.jsonl.zstd（多帧 zstd，v1.3.0 起）**——
+  这是 DSH 内部持久化形态，现在可以直接交给本技能。
+- zstd 输入全内存解压（不落临时明文文件），逐帧切分后解压，再按内容嗅探为
+  JSONL 或 Markdown；/export ZIP 内的 `.jsonl.zstd` / `.jsonl.zst` 成员同样解压，
+  不再静默跳过。解压后端是可选依赖（任一即可）：Python 3.14+ 标准库
+  `compression.zstd`，或 `pip install zstandard`，或 `pip install pyzstd`。
+- 没有后端时 exit 3 并给出三条出路（装后端 / 升级到 3.14+ / `zstd -d` 手动解压），
+  绝不崩溃、不静默跳过；后端名只用于终端提示，不写入产物，产物只多一个
+  `source.inputs[].compression = "zstd"` 标记（页面「输入来源」显示「zstd 解压」）。
+- 解压后是 ZIP 的嵌套输入不支持：明确报错并提示先手动解压。
 
 ## 信封事件格式（v2 / v4）
 

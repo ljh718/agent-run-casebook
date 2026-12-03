@@ -352,8 +352,9 @@ def _section_repro(run):
     src = run.get("source", {})
     parts.append('<h3>输入来源</h3><ul>')
     for inp in src.get("inputs", []):
-        parts.append('<li><span class="mono">{}</span>（记录数 {}）</li>'.format(
-            esc(inp.get("name", "")), esc(inp.get("record_count", 0))))
+        note = "，zstd 解压" if inp.get("compression") == "zstd" else ""
+        parts.append('<li><span class="mono">{}</span>（记录数 {}{}）</li>'.format(
+            esc(inp.get("name", "")), esc(inp.get("record_count", 0)), note))
     parts.append('</ul>')
     degr = src.get("degradations", [])
     if degr:
@@ -490,7 +491,8 @@ def render_markdown(run):
         lines.append("| （无主张记录） | | | |")
     lines += ["", "## 复现与未知事项", ""]
     for inp in src.get("inputs", []):
-        lines.append("- 输入：`{}`（记录数 {}）".format(inp.get("name", ""), inp.get("record_count", 0)))
+        note = "，zstd 解压" if inp.get("compression") == "zstd" else ""
+        lines.append("- 输入：`{}`（记录数 {}{}）".format(inp.get("name", ""), inp.get("record_count", 0), note))
     for d in src.get("degradations", []):
         lines.append("- 降级：`{}` {}（{}）".format(d.get("code", ""), d.get("reason", ""), d.get("source_ref", "")))
     for a in run.get("automation", []):

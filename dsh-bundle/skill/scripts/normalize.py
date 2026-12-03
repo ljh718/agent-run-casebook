@@ -2,8 +2,8 @@
 """normalize.py — 输入识别与归一化（ZIP / JSONL / Markdown → 原始 run 模型）。
 
 职责（设计蓝图 5.2）：
-- detect_input: ZIP 魔数 / JSONL 首行可解析 / Markdown 标题结构嗅探
-- parse_jsonl / parse_zip / parse_markdown
+- detect_input: ZIP 魔数 / zstd 魔数（解压后按内容嗅探）/ JSONL 首行可解析 / Markdown 标题结构嗅探
+- parse_jsonl / parse_zip（含 .zstd 成员）/ parse_markdown / parse_zstd_file
 - pair_tool_calls: 同一文档作用域内 callId ↔ toolCallId 配对，跨作用域不配对
 - collect_unknown_fields: 契约键集外字段只保留来源引用与警告
 - assemble_run_model: 生成统一 Run JSON（含确定性 source_ref）
@@ -21,9 +21,11 @@ from pathlib import Path
 try:
     from . import runmodel as rm
     from . import dsh_events as dsh
+    from . import zstd_in as zi
 except ImportError:  # 直接以脚本目录为 sys.path 运行时
     import runmodel as rm
     import dsh_events as dsh
+    import zstd_in as zi
 
 
 class UnrecognizedInputError(ValueError):
@@ -56,16 +58,8 @@ def _parse_ts(value):
 
 # ── 输入嗅探 ────────────────────────────────────────────────────────
 
-def detect_input(path):
-    """返回输入类型（rm.SOURCE_KINDS 之一）；不可识别抛 UnrecognizedInputError。"""
-    p = Path(path)
-    if not p.is_file():
-        raise UnrecognizedInputError("输入不是文件: {}".format(p))
-    with open(p, "rb") as f:
-        head = f.read(4)
-    if head[:2] == b"PK":
-        return "dsh-zip"
-    text = p.read_text(encoding="utf-8", errors="replace")
+def _detect_text(text, p):
+    """对文本内容嗅探：JSONL 首行可解析 / Markdown 标题结构。"""
     lines = [ln.strip() for ln in text.splitlines() if ln.strip()]
     if not lines:
         raise UnrecognizedInputError("输入文件为空: {}".format(p))
@@ -85,6 +79,29 @@ def detect_input(path):
         return kind
     raise UnrecognizedInputError(
         "输入不可识别（非 ZIP / JSONL / Markdown）: {}".format(p))
+
+
+_ZSTD_ZIP_HINT = ("输入是 zstd 压缩文件，解压后是 ZIP 包；不支持嵌套，"
+                  "请先手动解压（zstd -d）再把 ZIP 交给本工具: {}")
+
+
+def detect_input(path):
+    """返回输入类型（rm.SOURCE_KINDS 之一）；不可识别抛 UnrecognizedInputError。
+    zstd 压缩输入（如 session.v4.jsonl.zstd）解压后按内容嗅探；无解压后端抛
+    zstd_in.ZstdUnavailableError（由 CLI 转为 exit 3）。"""
+    p = Path(path)
+    if not p.is_file():
+        raise UnrecognizedInputError("输入不是文件: {}".format(p))
+    with open(p, "rb") as f:
+        head = f.read(4)
+    if head[:2] == b"PK":
+        return "dsh-zip"
+    if zi.has_zstd_magic(head):
+        data = zi.decompress(p.read_bytes())
+        if data[:2] == b"PK":
+            raise UnrecognizedInputError(_ZSTD_ZIP_HINT.format(p))
+        return _detect_text(data.decode("utf-8", errors="replace"), p)
+    return _detect_text(p.read_text(encoding="utf-8", errors="replace"), p)
 
 
 # ── 事件流构造 ──────────────────────────────────────────────────────
@@ -246,14 +263,35 @@ def _iter_jsonl_lines(text, scope_prefix, warnings, degradations, state=None):
     return events, state
 
 
-def parse_jsonl(path, ordinal):
-    p = Path(path)
-    text = p.read_text(encoding="utf-8", errors="replace")
+def _input_entry(ordinal, name, record_count, compression=None):
+    entry = {"ordinal": ordinal, "name": name, "record_count": record_count}
+    if compression:
+        entry["compression"] = compression
+    return entry
+
+
+def _parse_jsonl_text(text, ordinal, name, compression=None):
     warnings, degradations = [], []
     events, state = _iter_jsonl_lines(text, "s{}".format(ordinal), warnings, degradations)
     record_count = sum(1 for ln in text.splitlines() if ln.strip())
-    inputs = [{"ordinal": ordinal, "name": p.name, "record_count": record_count}]
-    return events, inputs, warnings, degradations, state
+    return events, [_input_entry(ordinal, name, record_count, compression)], warnings, degradations, state
+
+
+def parse_jsonl(path, ordinal):
+    p = Path(path)
+    text = p.read_text(encoding="utf-8", errors="replace")
+    return _parse_jsonl_text(text, ordinal, p.name)
+
+
+_ZSTD_SUFFIXES = (".zstd", ".zst")
+
+
+def _strip_zstd_suffix(lower_name):
+    """返回 (是否 zstd 成员, 去掉 .zstd/.zst 后缀的小写名)。"""
+    for suffix in _ZSTD_SUFFIXES:
+        if lower_name.endswith(suffix):
+            return True, lower_name[:-len(suffix)]
+    return False, lower_name
 
 
 def parse_zip(path, ordinal):
@@ -270,19 +308,24 @@ def parse_zip(path, ordinal):
             if name.endswith("/"):
                 continue
             lower = name.lower()
-            if not (lower.endswith(".jsonl") or lower.endswith(".md") or lower.endswith(".markdown")):
+            compressed, inner = _strip_zstd_suffix(lower)
+            if not (inner.endswith(".jsonl") or inner.endswith(".md") or inner.endswith(".markdown")):
                 skipped += 1
                 continue
             member_prefix = "s{}@{}".format(member_ordinal, name)
-            text = zf.read(info).decode("utf-8", errors="replace")
-            if lower.endswith(".jsonl"):
+            if compressed:
+                # ZIP 内 zstd 成员（如 session.v4.jsonl.zstd）：全内存解压，后端缺失不静默跳过
+                text = zi.decompress(zf.read(info)).decode("utf-8", errors="replace")
+            else:
+                text = zf.read(info).decode("utf-8", errors="replace")
+            if inner.endswith(".jsonl"):
                 member_events, state = _iter_jsonl_lines(text, member_prefix, warnings, degradations, state)
                 events.extend(member_events)
                 count = sum(1 for ln in text.splitlines() if ln.strip())
             else:
                 events.extend(_parse_markdown_text(text, member_prefix, warnings))
                 count = sum(1 for _ in text.splitlines() if _.strip())
-            inputs.append({"ordinal": member_ordinal, "name": name, "record_count": count})
+            inputs.append(_input_entry(member_ordinal, name, count, "zstd" if compressed else None))
             member_ordinal += 1
     return events, inputs, warnings, degradations, skipped, state
 
@@ -359,14 +402,17 @@ def _parse_markdown_text(text, scope_prefix, warnings):
     return events
 
 
-def parse_markdown(path, ordinal):
-    p = Path(path)
-    text = p.read_text(encoding="utf-8", errors="replace")
+def _markdown_from_text(text, ordinal, name, compression=None):
     warnings = []
     events = _parse_markdown_text(text, "s{}".format(ordinal), warnings)
-    inputs = [{"ordinal": ordinal, "name": p.name,
-               "record_count": sum(1 for ln in text.splitlines() if ln.strip())}]
-    return events, inputs, warnings, [], 0, {"excluded_records": 0, "excluded_fields": 0}
+    count = sum(1 for ln in text.splitlines() if ln.strip())
+    return (events, [_input_entry(ordinal, name, count, compression)], warnings, [], 0,
+            {"excluded_records": 0, "excluded_fields": 0})
+
+
+def parse_markdown(path, ordinal):
+    p = Path(path)
+    return _markdown_from_text(p.read_text(encoding="utf-8", errors="replace"), ordinal, p.name)
 
 
 def parse_zip_entry(path, ordinal):
@@ -704,16 +750,41 @@ def assemble_run_model(kind, events, inputs, warnings, degradations, skipped_mem
     return run, report
 
 
-def parse_input(path, ordinal=1):
-    """入口：识别 + 解析 + 组装。返回 (run, report)。"""
-    kind = detect_input(path)
-    if kind == "dsh-zip":
-        events, inputs, warnings, degradations, skipped, state = parse_zip(path, ordinal)
-    elif kind == "dsh-jsonl":
-        events, inputs, warnings, degradations, state = parse_jsonl(path, ordinal)
+def parse_zstd_file(p, ordinal):
+    """zstd 压缩文件（如 session.v4.jsonl.zstd）：全内存解压，按内容格式解析。
+    返回 (kind, events, inputs, warnings, degradations, skipped, state)；
+    inputs 条目带 compression="zstd"。解压后是 ZIP 不支持：明确报错。"""
+    data = zi.decompress(p.read_bytes())
+    if data[:2] == b"PK":
+        raise UnrecognizedInputError(_ZSTD_ZIP_HINT.format(p))
+    text = data.decode("utf-8", errors="replace")
+    kind = _detect_text(text, p)
+    if kind == "dsh-jsonl":
+        events, inputs, warnings, degradations, state = _parse_jsonl_text(text, ordinal, p.name, "zstd")
         skipped = 0
     else:
-        events, inputs, warnings, degradations, skipped, state = parse_markdown(path, ordinal)
+        events, inputs, warnings, degradations, skipped, state = _markdown_from_text(text, ordinal, p.name, "zstd")
+    return kind, events, inputs, warnings, degradations, skipped, state
+
+
+def parse_input(path, ordinal=1):
+    """入口：识别 + 解析 + 组装。返回 (run, report)。"""
+    p = Path(path)
+    if not p.is_file():
+        raise UnrecognizedInputError("输入不是文件: {}".format(p))
+    with open(p, "rb") as f:
+        head = f.read(4)
+    if zi.has_zstd_magic(head):
+        kind, events, inputs, warnings, degradations, skipped, state = parse_zstd_file(p, ordinal)
+    else:
+        kind = detect_input(p)
+        if kind == "dsh-zip":
+            events, inputs, warnings, degradations, skipped, state = parse_zip(path, ordinal)
+        elif kind == "dsh-jsonl":
+            events, inputs, warnings, degradations, state = parse_jsonl(path, ordinal)
+            skipped = 0
+        else:
+            events, inputs, warnings, degradations, skipped, state = parse_markdown(path, ordinal)
     if not events:
         raise UnrecognizedInputError(
             "输入可识别但未解析到任何有效记录（0 条）: {}".format(path))

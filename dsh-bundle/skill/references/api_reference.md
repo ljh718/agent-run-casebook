@@ -11,7 +11,7 @@
 | build | casebook.py build 目录 [--out 目录] | 渲染 HTML 与 Markdown 摘要，原子落盘 |
 | all | casebook.py all 输入 --out 目录 [--narrative 文件] [--denylist 文件] | 全内存串联前四步，只落四件最终产物 |
 | --selftest | 内置向量自检 | 脱敏、转义、证据判定、幂等 |
-| --fixtures | 按 ../tests/fixtures/fixtures.json 回归 | good 全过，bad 逐条命中期望退出码 |
+| --fixtures | 按 ../tests/fixtures/fixtures.json 回归 | good 全过，bad 逐条命中期望退出码；requires: zstd 的用例在没有解压后端的环境跳过 |
 
 脱敏档位（redact / build / all 共用）：`--strict-pii` / `--no-strict-pii`（独立宽形态
 探测硬门，默认开）、`--no-urls`（URL 全抹）、`--keep-urls`（host+path 与 query 原样
@@ -36,7 +36,7 @@ R-SUS-URLKEY 在 strict 模式拦截——keep-urls 不是绕过硬门的通道�
 |---|---|
 | 0 | 成功 |
 | 2 | 用法错误（参数缺失或非法） |
-| 3 | 输入不可识别（含空文件、非 ZIP / JSONL / Markdown） |
+| 3 | 输入不可识别（含空文件、非 ZIP / JSONL / Markdown）；zstd 输入没有解压后端、或帧损坏 |
 | 4 | 校验失败（schema、引用或叙事违规，报告逐条列出） |
 | 5 | 脱敏残留扫描不通过（硬门：不写出任何产物文件） |
 | 6 | 构建错误（模板缺失、资源解析失败、产物含脚本标签） |
@@ -46,7 +46,7 @@ R-SUS-URLKEY 在 strict 模式拦截——keep-urls 不是绕过硬门的通道�
 | 字段 | 说明 |
 |---|---|
 | schema_version / generator | 模型版本与生成器标识 |
-| source | kind、mode（full / text）、inputs、contract_version、degradations |
+| source | kind、mode（full / text）、inputs（ordinal、name、record_count；zstd 输入多一个 compression: "zstd"）、contract_version、degradations |
 | task | goal、started_at、ended_at（仅源数据存在时出现） |
 | steps / tool_calls | 步骤（含完整原文 text）与工具调用（状态为原文） |
 | deliverables | 交付物：path、kind、evidence（等级与验证状态） |

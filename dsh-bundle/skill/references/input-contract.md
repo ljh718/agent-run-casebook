@@ -9,6 +9,7 @@
 |---|---|---|---|
 | DSH /export ZIP | dsh-zip | full | 成员内的 JSONL 与 Markdown 分别解析，其余成员跳过并计数 |
 | 单份 session.v2.jsonl 或 session.jsonl | dsh-jsonl | full | 逐行 JSON 记录，坏行降级不中断 |
+| session.v4.jsonl.zstd（多帧 zstd） | 解压后按内容嗅探 | 同解压内容 | 全内存解压后按 JSONL / Markdown 解析；解压后端为可选依赖，缺失时 exit 3 提示 |
 | DSH「复制会话为 Markdown」文本 | dsh-markdown | text | 具备用户 / 助手 / 工具标题结构 |
 | 通用 Markdown 会话 | generic-markdown | text | 有标题结构但无角色标题；按纯文本处理 |
 
@@ -26,10 +27,11 @@
 
 ## 识别规则（确定性嗅探）
 
-1. 文件头两字节为 PK 魔数 → dsh-zip。
-2. 首个非空行可解析为 JSON 对象 → dsh-jsonl。
-3. 存在 Markdown 标题行 → 含用户 / 助手 / 工具 / user / assistant / tool 角色词 → dsh-markdown，否则 generic-markdown。
-4. 其余一律判定为不可识别，CLI 以退出码 3 结束；空文件、目录、缺失文件同样不可识别。
+1. 文件头两字节为 PK 魔数 → dsh-zip（成员内的 `.jsonl.zstd` / `.jsonl.zst` 先解压再解析）。
+2. 文件头 4 字节为 zstd 帧魔数（或 skippable frame 魔数）→ 全内存解压后回到第 3-4 步嗅探；解压后是 ZIP 的嵌套输入明确报错。
+3. 首个非空行可解析为 JSON 对象 → dsh-jsonl。
+4. 存在 Markdown 标题行 → 含用户 / 助手 / 工具 / user / assistant / tool 角色词 → dsh-markdown，否则 generic-markdown。
+5. 其余一律判定为不可识别，CLI 以退出码 3 结束；空文件、目录、缺失文件同样不可识别。
 
 嗅探只判断格式，不判断用户意图；意图判断由会话层的语言模型完成。
 

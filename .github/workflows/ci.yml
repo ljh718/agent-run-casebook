@@ -12,12 +12,15 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        python-version: ["3.10", "3.11", "3.12", "3.13"]
+        python-version: ["3.10", "3.11", "3.12", "3.13", "3.14"]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python-version }}
+      - name: Install optional zstd backend (3.14+ has one built in)
+        if: matrix.python-version != '3.14'
+        run: python -m pip install zstandard
       - name: Run selftest
         run: python scripts/casebook.py --selftest
       - name: Run fixtures

@@ -28,7 +28,7 @@ agent_created: true
 应触发：
 
 - 用户提供 DSH /export ZIP，要求整理成案例页、复盘页或可分享页。
-- 用户给出 session.v2.jsonl、session.v4.jsonl 或 session.jsonl，要求生成运行报告。
+- 用户给出 session.v2.jsonl、session.v4.jsonl、session.jsonl 或 session.v4.jsonl.zstd（zstd 压缩，v1.3.0 起直接读取），要求生成运行报告。
 - 用户粘贴结构化会话 Markdown（用户 / 助手 / 工具标题），要求按证据分级整理成果。
 - 用户要求把一次「失败测试 → 修改 → 回归通过」的任务整理成可核验材料。
 
@@ -41,7 +41,7 @@ agent_created: true
 
 ## 工作流程
 
-1. 识别用户明确提供的输入文件（ZIP / JSONL / Markdown）；识别规则与降级口径见 references/input-contract.md。
+1. 识别用户明确提供的输入文件（ZIP / JSONL / Markdown / .jsonl.zstd）；识别规则与降级口径见 references/input-contract.md。输入是 zstd 压缩而环境没有解压后端时，CLI 会 exit 3 并提示安装方式（pip install zstandard / Python 3.14+ / zstd -d），照提示处理后重跑。
 2. 运行 `python scripts/casebook.py normalize <输入> --out <工作目录>` 生成原始运行模型；该中间文件含未脱敏内容，不得分享给用户。
 3. 依据事实筛选 3-7 个关键节点、撰写面向读者的标题与摘要，产出叙事文件；叙事只能改表述、选步骤、加读者解释，不得新增事实、指标、交付物或证据等级。schema 与白名单规则见 references/api_reference.md。
 4. 运行 `python scripts/casebook.py all <输入> --out <输出目录> --narrative <叙事文件路径> [--denylist <词条文件>]` 完成校验、脱敏与构建；无叙事时省略 --narrative 参数按事实模式渲染；也可分步运行 validate / redact / build。姓名、公司名等自然语言实体不自动脱敏，请通过 --denylist 词条文件提供（每行一个词条，UTF-8，# 注释）。
@@ -80,8 +80,9 @@ agent_created: true
 - v1.2.0 起支持 DSH 官方信封事件格式（type 形如 user/message / assistant/message /
   tool/call / tool/result，头行 type=session 携带 version）：契约版本 v2 与 v4 为已知，
   其他版本整体降级并出警告；未识别的信封事件类型只记 UNKNOWN_FIELD 警告并保留来源
-  引用，不猜语义、不生成 user/assistant/claim 事件。适配说明、真实内部持久化形态
-  （session.v4.jsonl.zstd，多帧 zstd）与已知限制见 references/dsh-export.md。
+  引用，不猜语义、不生成 user/assistant/claim 事件。v1.3.0 起可直接读取内部持久化形态
+  session.v4.jsonl.zstd（多帧 zstd，全内存解压；解压后端为可选依赖，缺失时 exit 3 提示）。
+  适配说明与已知限制见 references/dsh-export.md。
 - 脚本资源以技能目录为基准（内部按脚本自身位置解析），与调用时的工作目录无关。
 - CLI 子命令、退出码与运行模型字段见 references/api_reference.md。
 

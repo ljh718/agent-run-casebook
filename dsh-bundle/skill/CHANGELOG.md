@@ -1,5 +1,33 @@
 # agent-run-casebook 变更说明
 
+## v1.3.0（2026-12）
+
+输入覆盖与工程化版本：直接读取 zstd 会话、真实截图与双语 README、贡献与安全治理文件。
+
+### 新增
+
+- **zstd 输入**：直接读取 DSH 内部持久化形态 `session.v4.jsonl.zstd`（多帧 zstd
+  拼接）；/export ZIP 内的 `.jsonl.zstd` / `.jsonl.zst` 成员同样解压，不再静默
+  跳过。新增 `scripts/zstd_in.py`：只读帧头 / 块头切分帧边界（RFC 8878），逐帧
+  交给后端解压，全内存不落临时明文。解压后端是可选依赖（Python 3.14+ 标准库
+  `compression.zstd`、`zstandard`、`pyzstd` 任一）；缺失时 exit 3 并给出安装、
+  升级、`zstd -d` 三条出路，绝不崩溃或静默跳过。后端名只用于终端提示；产物
+  只多一个 `source.inputs[].compression = "zstd"` 标记，页面「输入来源」显示
+  「zstd 解压」。同一输入无论经 zstd 还是明文，run.json 除 inputs 的 name /
+  compression 外完全一致。解压后是 ZIP 的嵌套输入明确报错。
+- **门面**：README 首屏加入真实生成的案例页截图（docs/casebook-preview.png，
+  合成示例数据）；中文说明拆到 README.zh-CN.md，README 以英文为主并保留中文简介。
+- **治理文件**：CONTRIBUTING.md（底线约束、新增输入格式的六步契约、PR 检查单）、
+  SECURITY.md（GitHub 私密漏洞报告、响应目标、范围内外）、issue / PR 模板。
+
+### 变更
+
+- `--fixtures` 清单支持 `requires: zstd`：没有解压后端的环境跳过该用例并计数，
+  不再误报失败；CI 矩阵加入 Python 3.14（标准库自带 zstd），其余版本安装 zstandard。
+- `--selftest` 新增 zstd 帧切分向量（手工构造 Raw / RLE / skippable 帧，不依赖后端）。
+- 回归集新增 good-dsh-v4-zstd（真实编码器产物：skippable 帧 + 3 帧）与
+  bad-corrupt-zstd（截断帧 → exit 3）。
+
 ## v1.2.2（2026-12）
 
 - 署名匿名化：author 更新为 arc-dev；功能与 v1.2.1 完全一致。

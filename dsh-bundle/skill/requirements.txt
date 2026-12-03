@@ -4,6 +4,9 @@
 # （json / re / zipfile / hashlib / html / argparse / unittest / datetime / pathlib）
 # 最低运行时：Python 3.10+
 
-# 可选增强：无
+# 可选依赖：zstd 解压后端（仅读取 .zstd 输入时需要，任一即可）
+#   - Python 3.14+：标准库自带 compression.zstd，无需安装
+#   - 更低版本：pip install zstandard（或 pip install pyzstd）
+# 没有后端时 .zstd 输入 exit 3 并提示安装 / 升级 / zstd -d 手动解压，不影响其他输入。
 # 说明：本技能不解析 YAML frontmatter，运行时无需 PyYAML 即可完整工作；
 # 结构合规校验由外部工坊校验器负责，与本技能运行时无关。

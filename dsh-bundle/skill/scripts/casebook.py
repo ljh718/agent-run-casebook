@@ -23,7 +23,7 @@
                                            # 注释；普通字符串替换，长度降序）
     （默认：保留 host+path 作为出处，抹 query 与内网域名）
 
-退出码：0 成功 | 2 用法错误 | 3 输入不可识别 | 4 校验失败 | 5 脱敏残留硬门 | 6 构建错误。
+退出码：0 成功 | 2 用法错误 | 3 输入不可识别（含 zstd 后端缺失 / 帧损坏） | 4 校验失败 | 5 脱敏残留硬门 | 6 构建错误。
 
 路径基准：所有资源以脚本自身位置解析技能根（Path(__file__)），不依赖 cwd。
 run.raw.json 含未脱敏内容：首行含 "__WARNING_UNREDACTED__": true，不得分享该中间文件。
@@ -44,10 +44,23 @@ import normalize as nz           # noqa: E402
 import validate_case as vc       # noqa: E402
 import redact as rd              # noqa: E402
 import build_casebook as bc      # noqa: E402
+import zstd_in as zi             # noqa: E402
 
 EXIT_OK, EXIT_USAGE, EXIT_INPUT, EXIT_VALIDATE, EXIT_REDACT, EXIT_BUILD = 0, 2, 3, 4, 5, 6
 
 RAW_WARNING_FIELD = "__WARNING_UNREDACTED__"
+
+
+def _input_error(exc):
+    """输入阶段异常 → exit 3 的统一终端提示（zstd 后端缺失 / 帧损坏 / 不可识别）。"""
+    print("输入不可用: {}".format(exc))
+    return EXIT_INPUT
+
+
+def _zstd_note(run):
+    """输入经 zstd 解压时在终端提示后端；后端名不进入任何产物。"""
+    if any(inp.get("compression") == "zstd" for inp in run.get("source", {}).get("inputs", [])):
+        print("提示：输入经 zstd 解压（后端: {}）；后端信息不写入产物。".format(zi.backend()))
 
 
 # ── 共用读写 ────────────────────────────────────────────────────────
@@ -177,6 +190,9 @@ def cmd_normalize(args):
     except nz.UnrecognizedInputError as exc:
         print("输入不可识别: {}".format(exc))
         return EXIT_INPUT
+    except (zi.ZstdUnavailableError, zi.ZstdFormatError) as exc:
+        return _input_error(exc)
+    _zstd_note(run)
     outdir = Path(args.out)
     outdir.mkdir(parents=True, exist_ok=True)
     raw_out = {RAW_WARNING_FIELD: True}
@@ -306,6 +322,9 @@ def cmd_all(args):
     except nz.UnrecognizedInputError as exc:
         print("输入不可识别: {}".format(exc))
         return EXIT_INPUT
+    except (zi.ZstdUnavailableError, zi.ZstdFormatError) as exc:
+        return _input_error(exc)
+    _zstd_note(run)
     outdir = Path(args.out)
     narrative = None
     if args.narrative:
@@ -567,6 +586,24 @@ def selftest():
     got = rm.decide_evidence({"text": "已修复"}, [{"etype": "check", "status": "yellow"}])
     check("词表外状态降档 + warning", got["level"] in ("unverified", "tool-evidence") and got["warnings"])
 
+    # zstd 帧切分向量：手工构造（单段 + 1 字节 FCS），只验证切分，不依赖解压后端
+    raw_frame = b"\x28\xb5\x2f\xfd\x20\x05\x29\x00\x00hello"   # Raw 末块 "hello"
+    rle_frame = b"\x28\xb5\x2f\xfd\x20\x03\x1b\x00\x00\x61"     # RLE 块 → "aaa"
+    skippable = b"\x50\x2a\x4d\x18\x03\x00\x00\x00xyz"          # skippable frame（无内容）
+    frames = zi.split_frames(raw_frame + skippable + rle_frame)
+    check("zstd 帧切分（Raw + skippable + RLE）", frames == [raw_frame, rle_frame])
+    try:
+        zi.split_frames(raw_frame[:-1])
+        check("zstd 截断帧报错", False)
+    except zi.ZstdFormatError:
+        check("zstd 截断帧报错", True)
+    if zi.backend():
+        try:
+            check("zstd 后端逐帧解压（{}）".format(zi.backend()),
+                  zi.decompress(raw_frame + rle_frame) == b"helloaaa")
+        except zi.ZstdFormatError:
+            check("zstd 后端逐帧解压（{}）".format(zi.backend()), False)
+
     # 幂等向量：同一输入两次脱敏 / 两次渲染逐字节一致
     tree = {"a": "sk-abcdef0123456789abcdef01", "b": ["C:\\Users\\\u4e2d\u6587\\x.md", {"cookie": "abc=1"}]}
     once, _ = rd.redact_tree(tree)
@@ -617,10 +654,15 @@ def run_fixtures():
               "本 CLI 已具备 --fixtures 接入点，清单就位后即可运行。")
         return EXIT_USAGE
     cases = json.loads(manifest.read_text(encoding="utf-8")).get("cases", [])
-    failures = []
+    failures, skipped = [], 0
     import tempfile
     import subprocess
     for case in cases:
+        # requires: "zstd" 的用例在没有解压后端的环境（Python < 3.14 且未装 zstandard）跳过
+        if case.get("requires") == "zstd" and zi.backend() is None:
+            print("[跳过] {}：无 zstd 解压后端（pip install zstandard）".format(case.get("name", case["input"])))
+            skipped += 1
+            continue
         with tempfile.TemporaryDirectory() as td:
             outdir = Path(td) / "out"
             outdir.mkdir(parents=True, exist_ok=True)
@@ -652,7 +694,7 @@ def run_fixtures():
         for f in failures:
             print("  - " + f)
         return EXIT_BUILD
-    print("--fixtures 回归全过（{} 例）".format(len(cases)))
+    print("--fixtures 回归全过（{} 例，跳过 {} 例）".format(len(cases), skipped))
     return EXIT_OK
 
 
