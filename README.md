@@ -129,7 +129,7 @@ agent-run-casebook/
 
 ## Contributing and security reports
 
-Bug reports, new input formats and docs fixes are welcome — see [CONTRIBUTING.md](CONTRIBUTING.md). Please never paste unredacted session logs into an issue. Security issues: see [SECURITY.md](SECURITY.md) (GitHub private vulnerability reporting; no real name or email needed).
+Bug reports, new input formats and docs fixes are welcome — see [CONTRIBUTING.md](CONTRIBUTING.md). Please never paste unredacted session logs into an issue: run the file through `scripts/make_canary.py` and attach the canary (structure only, every content string replaced) instead. Security issues: see [SECURITY.md](SECURITY.md) (GitHub private vulnerability reporting; no real name or email needed).
 
 ## License
 

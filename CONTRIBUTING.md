@@ -22,9 +22,10 @@ cd agent-run-casebook
 python -m unittest discover -s tests   # unit tests
 python scripts/casebook.py --selftest  # built-in redaction / escaping / evidence vectors
 python scripts/casebook.py --fixtures  # end-to-end fixtures, good and bad inputs
+python scripts/casebook.py --canaries  # real-corpus canaries (a no-op until one is committed)
 ```
 
-CI runs the same three commands on Python 3.10–3.14. Everything must be green before a PR is merged.
+CI runs the same commands on Python 3.10–3.14; the canary regression is a separate job that only runs once a canary exists in `tests/real-corpus/`. Everything must be green before a PR is merged.
 
 ### The bundle copy
 
@@ -43,7 +44,7 @@ Open an issue with:
    python scripts/make_canary.py your-session.jsonl --out canary.jsonl
    ```
 
-   It keeps the record structure and replaces every content string, which is exactly what we need to reproduce parser bugs.
+   It keeps the record structure — keys, nesting, enum values, and the pairing between call ids — and replaces every content string, which is exactly what we need to reproduce parser bugs. Only the file you pass is read. Before writing anything it checks its own output against a whitelist of placeholder shapes and runs the project's residual scan; if anything else survives it writes nothing. Keys and enum-like values are kept by design, so give the canary a quick look before attaching it.
 
 ## Adding support for a new agent's session format
 
@@ -53,13 +54,13 @@ New input formats are welcome. Keep each adapter to one module that follows the 
 2. **Map** (new `scripts/<format>_events.py`): turn each record into the internal event types (`user`, `assistant`, `tool_call`, `tool_result`, `check`, `automation`, `deliverable`, `title`). Unknown record types must become a warning plus a source reference — never a crash, never a guess.
 3. **Register**: add the new kind to `SOURCE_KINDS` in `scripts/runmodel.py` and a locked contract version for the adapter (e.g. `cc-jsonl-1`); unknown versions degrade with a `CONTRACT_VERSION_MISMATCH` warning.
 4. **Decide what is *not* read**: system / developer records and hidden reasoning are excluded and counted. Metrics (tokens, cost, duration) are only reported when the log actually carries them — never estimated. If only some tool results should count as verification records (the Claude Code and Antigravity adapters count command runs only), mark the others `is_verification=False` and state the rule in `runmodel.VERIFICATION_SCOPE_NOTES` so the page shows it.
-5. **Tests and fixtures**: a good fixture, a bad fixture (malformed lines, unknown types), a case in `tests/fixtures/fixtures.json`, and a canary produced from a real file (see above) that documents the observed shape.
+5. **Tests and fixtures**: a good fixture, a bad fixture (malformed lines, unknown types), a case in `tests/fixtures/fixtures.json`, and a canary produced from a real file that documents the observed shape. Keep the canary under `tests/real-corpus/` and register it in `tests/real-corpus/manifest.json` with the `kind`, `contract_version` and minimum counts the tool's `解析检查` line prints, so `python scripts/casebook.py --canaries` keeps parsing it on every CI run.
 6. **Docs**: a mapping table in `references/<format>.md`, the supported-inputs table in both READMEs, and the trigger description in `SKILL.md` so agents actually invoke the skill for the new format.
 
 ## Pull request checklist
 
-- [ ] `unittest`, `--selftest` and `--fixtures` all pass locally.
-- [ ] New behaviour has a test; parser changes have a fixture.
+- [ ] `unittest`, `--selftest` and `--fixtures` all pass locally; `--canaries` passes when a canary is committed.
+- [ ] New behaviour has a test; parser changes have a fixture, and a real-world canary when one is available.
 - [ ] No new required dependency; optional ones degrade clearly.
 - [ ] Products stay deterministic and JS-free.
 - [ ] `CHANGELOG.md` updated; docs in both READMEs and `references/` updated where behaviour changed.

@@ -129,7 +129,7 @@ agent-run-casebook/
 
 ## 参与贡献与安全报告
 
-欢迎提 bug、新输入格式和文档修正，见 [CONTRIBUTING.md](CONTRIBUTING.md)。**请勿把未脱敏的会话日志贴进 issue。** 安全问题请走 [SECURITY.md](SECURITY.md)（GitHub 私密漏洞报告，无需真实姓名或邮箱）。
+欢迎提 bug、新输入格式和文档修正，见 [CONTRIBUTING.md](CONTRIBUTING.md)。**请勿把未脱敏的会话日志贴进 issue**：先用 `scripts/make_canary.py` 生成只保留结构、替换全部内容的金丝雀，附金丝雀即可。安全问题请走 [SECURITY.md](SECURITY.md)（GitHub 私密漏洞报告，无需真实姓名或邮箱）。
 
 ## License
 

@@ -71,7 +71,10 @@ DSH 处于预览期，官方契约可能演进；版本不匹配的字段一律�
    完成信封解析的实证验证并修复 0 条缺口；但成本 / 定时任务执行结果等字段
    的深度语义（如 usage 键名变体）仍以「符合已核实的字段形态」为准，键名
    变体不在上述确定性规则内时按未知处理。开发与回归使用人工脱敏信封样本
-   （tests/fixtures/good/dsh-v4/input.jsonl）。
+   （tests/fixtures/good/dsh-v4/input.jsonl）。真实样本的可持续回归用保形金丝雀：
+   `scripts/make_canary.py` 把真实导出转成只剩结构的样本，登记到
+   tests/real-corpus/manifest.json 后由 `--canaries` 在 CI 里持续解析；当前清单
+   为空，等待首份真实金丝雀入库。
 2. **契约演进**：记录中声明了版本且不在锁定集时，整体降级为 unknown 并出
    CONTRACT_VERSION_MISMATCH 警告；版本演进后需回到本文件与实现同步修订。
 3. **未在官方文档明确的自有扩展字段**：保留字段名、来源引用与标量原值，

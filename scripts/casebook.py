@@ -10,6 +10,8 @@
                                            normalize→validate→redact→build 全内存串联，只落四件产物
     --selftest                             内置自检：脱敏 / 转义 / 证据判定 / 幂等向量
     --fixtures                             按 tests/fixtures/fixtures.json 跑回归集（缺失时清晰报错）
+    --canaries                             按 tests/real-corpus/manifest.json 跑真实语料金丝雀回归
+                                           （金丝雀由 scripts/make_canary.py 生成；清单为空时是空操作）
 
 脱敏档位（redact / build / all 共用）：
     --strict-pii / --no-strict-pii         独立宽形态探测（RESIDUAL_SUSPICIOUS）硬门开关，默认开；
@@ -698,6 +700,76 @@ def run_fixtures():
     return EXIT_OK
 
 
+# ── 真实语料金丝雀回归 ──────────────────────────────────────────────
+
+CANARY_MANIFEST = SKILL_ROOT / "tests" / "real-corpus" / "manifest.json"
+_CANARY_COUNTS = ("steps", "tool_calls", "claims", "deliverables", "automation")
+
+
+def run_canaries(manifest_path=None):
+    """真实语料金丝雀回归：tests/real-corpus/manifest.json 登记的保形样本逐条跑
+    all 流水线（含脱敏硬门与构建），并核对声明的来源类型 / 契约版本 / 数量下限。
+    清单为空（尚无真实样本入库）时是空操作。"""
+    import subprocess
+    import tempfile
+    manifest = Path(manifest_path) if manifest_path else CANARY_MANIFEST
+    if not manifest.is_file():
+        print("--canaries：清单不存在，无金丝雀样本: {}".format(manifest))
+        return EXIT_OK
+    entries = json.loads(manifest.read_text(encoding="utf-8")).get("canaries", [])
+    if not entries:
+        shown = manifest.relative_to(SKILL_ROOT) if SKILL_ROOT in manifest.parents else manifest
+        print("--canaries：无金丝雀样本（用 scripts/make_canary.py 从真实会话生成，"
+              "登记到 {}）".format(shown))
+        return EXIT_OK
+    failures, skipped = [], 0
+    for entry in entries:
+        name = entry.get("name") or entry.get("input")
+        if entry.get("requires") == "zstd" and zi.backend() is None:
+            print("[跳过] {}：无 zstd 解压后端（pip install zstandard）".format(name))
+            skipped += 1
+            continue
+        inp = Path(entry["input"])
+        if not inp.is_absolute():
+            inp = SKILL_ROOT / inp
+        with tempfile.TemporaryDirectory() as td:
+            outdir = Path(td) / "out"
+            outdir.mkdir(parents=True, exist_ok=True)
+            proc = subprocess.run(
+                [sys.executable, str(SCRIPT_DIR / "casebook.py"), "all", str(inp), "--out", str(outdir)],
+                capture_output=True, text=True)
+            run = None
+            if proc.returncode == EXIT_OK:
+                run = json.loads((outdir / "run.json").read_text(encoding="utf-8"))
+        before = len(failures)
+        if run is None:
+            failures.append("{}: exit {}（{}）".format(
+                name, proc.returncode, (proc.stderr or proc.stdout).strip()[:200]))
+            continue
+        src = run.get("source", {})
+        for key in ("kind", "contract_version"):
+            want = entry.get(key)
+            if want and src.get(key) != want:
+                failures.append("{}: {} 期望 {}，实际 {}".format(name, key, want, src.get(key)))
+        for key, want in sorted((entry.get("min") or {}).items()):
+            if key not in _CANARY_COUNTS:
+                failures.append("{}: manifest 的 min 含未知指标 {}".format(name, key))
+            elif len(run.get(key) or []) < want:
+                failures.append("{}: {} 少于下限 {}（实际 {}）".format(
+                    name, key, want, len(run.get(key) or [])))
+        if len(failures) == before:
+            print("[通过] {}: kind={}, contract={}, steps={}, tool_calls={}".format(
+                name, src.get("kind"), src.get("contract_version"),
+                len(run["steps"]), len(run["tool_calls"])))
+    if failures:
+        print("--canaries 失败:")
+        for f in failures:
+            print("  - " + f)
+        return EXIT_BUILD
+    print("--canaries 回归全过（{} 例，跳过 {} 例）".format(len(entries), skipped))
+    return EXIT_OK
+
+
 # ── CLI ─────────────────────────────────────────────────────────────
 
 def _add_redaction_flags(p):
@@ -763,6 +835,8 @@ def main(argv=None):
         return selftest()
     if "--fixtures" in argv:
         return run_fixtures()
+    if "--canaries" in argv:
+        return run_canaries()
     parser = build_parser()
     args = parser.parse_args(argv)
     if not getattr(args, "func", None):

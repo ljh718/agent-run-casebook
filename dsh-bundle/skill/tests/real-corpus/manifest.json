@@ -1,0 +1,4 @@
+{
+  "comment": "真实语料金丝雀回归清单（scripts/casebook.py --canaries）。每条金丝雀由 scripts/make_canary.py 从一次真实会话生成：只保留记录结构，全部内容字符串已替换；入库前请人工抽查键名。字段：name / input（相对技能根）/ kind 与 contract_version（可选，声明了就核对）/ min（可选，数量下限：steps、tool_calls、claims、deliverables、automation）/ requires: zstd（可选）/ note。清单为空时 --canaries 是空操作。",
+  "canaries": []
+}

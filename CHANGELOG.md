@@ -38,6 +38,13 @@
   主张等级；页面证据面板与 Markdown 摘要明示该口径（`VERIFICATION_SCOPE_NOTES`）。
   两种格式均按记录形态自动识别，ZIP 内成员同样适用；DSH 与简单 JSONL 的解析路径不变。
 - 新增参考文档 `references/claude-code-jsonl.md`、`references/antigravity-transcript.md`。
+- **保形金丝雀工具**：`scripts/make_canary.py` 把用户明确提供的一份真实会话日志
+  （JSONL、`.jsonl.zstd` 或 DSH /export ZIP）变成只剩结构的样本，用于附在 issue 里
+  复现解析缺陷，或作为真实语料回归样本入库。保留键名、嵌套、受控枚举值、标识符间
+  的相等关系（callId ↔ toolCallId、parentUuid 链）、小整数与时间戳格式；替换其余
+  全部字符串、大整数、浮点与 ZIP 成员名。写出前两道独立自检（输出白名单核对 +
+  复用残留扫描），任一命中 exit 5 且不落盘，终端不回显原文。Markdown 输入不做
+  金丝雀（exit 3）。
 
 ### 变更
 
@@ -50,6 +57,9 @@
 - 契约版本横幅文案不再写死「锁定集 v2」；来源类型 `source.kind` 新增
   `claude-code-jsonl`、`antigravity-jsonl`，锁定集新增 `cc-jsonl-1`、`agy-transcript-1`；
   `source.exclusions[].code` 新增 SIDECHAIN_RECORD / META_RECORD / OFF_CHAIN_RECORD。
+- 新增 `--canaries` 回归入口：按 `tests/real-corpus/manifest.json` 把入库的真实语料
+  金丝雀逐条跑 all 流水线，核对声明的来源类型 / 契约版本 / 数量下限；清单为空时
+  是空操作。CI 新增 canary job，只在 `tests/real-corpus/` 提交了样本时运行。
 
 ## v1.2.2（2026-12）
 

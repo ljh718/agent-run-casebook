@@ -43,4 +43,4 @@ Never attach an unredacted session log. Run it through the shape-preserving cana
 python scripts/make_canary.py your-session.jsonl --out canary.jsonl
 ```
 
-Attach the canary, not the original.
+Attach the canary, not the original. The tool reads only the file you pass, is deterministic, and writes nothing unless every string in its output is a placeholder or a known enum value and the project's residual scan comes back clean. Keys and enum-like values are kept by design, so glance over the file once before attaching it.

@@ -27,3 +27,18 @@ jobs:
         run: python scripts/casebook.py --fixtures
       - name: Run unit tests
         run: python -m unittest discover -s tests -v
+
+  canary:
+    name: Real-corpus canaries
+    runs-on: ubuntu-latest
+    # 只在 tests/real-corpus/ 里提交了金丝雀样本时运行；清单为空时该 job 显示为跳过
+    if: hashFiles('tests/real-corpus/*.jsonl', 'tests/real-corpus/*.zip', 'tests/real-corpus/*.zstd') != ''
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install optional zstd backend
+        run: python -m pip install zstandard
+      - name: Run canary regression
+        run: python scripts/casebook.py --canaries

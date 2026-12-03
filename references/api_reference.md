@@ -12,6 +12,9 @@
 | all | casebook.py all 输入 --out 目录 [--narrative 文件] [--denylist 文件] | 全内存串联前四步，只落四件最终产物 |
 | --selftest | 内置向量自检 | 脱敏、转义、证据判定、幂等 |
 | --fixtures | 按 ../tests/fixtures/fixtures.json 回归 | good 全过，bad 逐条命中期望退出码；requires: zstd 的用例在没有解压后端的环境跳过 |
+| --canaries | 按 ../tests/real-corpus/manifest.json 回归 | 入库的真实语料金丝雀逐条跑 all 流水线，核对声明的来源类型 / 契约版本 / 数量下限；清单为空时是空操作，requires: zstd 的条目在没有解压后端的环境跳过 |
+
+保形金丝雀（贡献者工具，不参与产物生成）：`python scripts/make_canary.py <会话日志> --out canary.jsonl`（ZIP 输入用 `--out canary.zip`）。保留键名、嵌套、受控枚举值与标识符间的相等关系（callId ↔ toolCallId、parentUuid 链），替换其余全部字符串、大整数与时间戳；写出前做输出白名单核对 + 残留扫描，任一命中 exit 5 且不落盘。Markdown 输入不做金丝雀（exit 3）；输出已存在需 `--force`。
 
 脱敏档位（redact / build / all 共用）：`--strict-pii` / `--no-strict-pii`（独立宽形态
 探测硬门，默认开）、`--no-urls`（URL 全抹）、`--keep-urls`（host+path 与 query 原样
